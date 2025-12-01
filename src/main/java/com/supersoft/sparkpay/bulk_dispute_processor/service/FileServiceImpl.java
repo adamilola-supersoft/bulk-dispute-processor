@@ -14,22 +14,26 @@ import java.time.format.DateTimeFormatter;
 @Service
 public class FileServiceImpl implements FileService {
 
-    @Value("${bulk.files.base-path:C:/Users/USER/Downloads/sparkpay.bulk_dispute_processor/sparkpay.bulk_dispute_processor/uploads}")
+    @Value("${bulk.files.base-path:C:/Users/USER/Downloads/sparkpay.bulk_dispute_processor/sparkpay.bulk_dispute_processor}")
     private String basePath;
 
+    @Value("${bulk.files.relative-path:/uploads}")
+    private String relativePath;
+
     public String saveSessionFile(Long sessionId, MultipartFile file) throws IOException {
-        Path baseDir = Paths.get(basePath);
-        Files.createDirectories(baseDir);
+        // Construct full path for saving: base-path + relative-path
+        Path fullBaseDir = Paths.get(basePath, relativePath);
+        Files.createDirectories(fullBaseDir);
         
         String fileName = sessionId + ".csv";
-        Path filePath = baseDir.resolve(fileName);
+        Path fullFilePath = fullBaseDir.resolve(fileName);
         
         // Write to temp file first, then atomically move to final location
-        Path tempPath = baseDir.resolve(fileName + ".tmp");
+        Path tempPath = fullBaseDir.resolve(fileName + ".tmp");
         
         try {
             Files.copy(file.getInputStream(), tempPath, StandardCopyOption.REPLACE_EXISTING);
-            Files.move(tempPath, filePath, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(tempPath, fullFilePath, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             try {
                 Files.deleteIfExists(tempPath);
@@ -39,27 +43,30 @@ public class FileServiceImpl implements FileService {
             throw e;
         }
         
-        log.info("Saved session file: {}", filePath);
-        return filePath.toString();
+        // Return only relative path for database storage
+        String relativeFilePath = relativePath + "/" + fileName;
+        log.info("Saved session file: {} (stored as: {})", fullFilePath, relativeFilePath);
+        return relativeFilePath;
     }
 
     public String overwriteSessionFile(Long sessionId, MultipartFile file) throws IOException {
-        Path baseDir = Paths.get(basePath);
+        // Construct full path for saving: base-path + relative-path
+        Path fullBaseDir = Paths.get(basePath, relativePath);
         String fileName = sessionId + ".csv";
-        Path filePath = baseDir.resolve(fileName);
+        Path fullFilePath = fullBaseDir.resolve(fileName);
         
         // Backup the existing file before overwriting
-        if (Files.exists(filePath)) {
+        if (Files.exists(fullFilePath)) {
             String backupFileName = sessionId + "_backup_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".csv";
-            Path backupPath = baseDir.resolve(backupFileName);
-            Files.copy(filePath, backupPath, StandardCopyOption.REPLACE_EXISTING);
+            Path backupPath = fullBaseDir.resolve(backupFileName);
+            Files.copy(fullFilePath, backupPath, StandardCopyOption.REPLACE_EXISTING);
             log.info("Created backup: {}", backupPath);
         }
-        Path tempPath = baseDir.resolve(fileName + ".tmp");
+        Path tempPath = fullBaseDir.resolve(fileName + ".tmp");
         
         try {
             Files.copy(file.getInputStream(), tempPath, StandardCopyOption.REPLACE_EXISTING);
-            Files.move(tempPath, filePath, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(tempPath, fullFilePath, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             try {
                 Files.deleteIfExists(tempPath);
@@ -69,14 +76,34 @@ public class FileServiceImpl implements FileService {
             throw e;
         }
         
-        log.info("Overwritten session file: {}", filePath);
-        return filePath.toString();
+        // Return only relative path for database storage
+        String relativeFilePath = relativePath + "/" + fileName;
+        log.info("Overwritten session file: {} (stored as: {})", fullFilePath, relativeFilePath);
+        return relativeFilePath;
     }
 
     public Path getSessionFilePath(Long sessionId) {
-        Path baseDir = Paths.get(basePath);
-        String fileName = sessionId + ".csv";
-        return baseDir.resolve(fileName);
+        // This method is used when we have sessionId but need to construct path
+        // It assumes the relative path pattern: /uploads/{sessionId}.csv
+        String relativeFilePath = relativePath + "/" + sessionId + ".csv";
+        return getFullPath(relativeFilePath);
+    }
+
+    /**
+     * Convert a relative path (from database) to full path for file operations
+     * @param relativeFilePath Relative path like /uploads/123.csv
+     * @return Full path for file operations
+     */
+    @Override
+    public Path getFullPath(String relativeFilePath) {
+        if (relativeFilePath == null || relativeFilePath.trim().isEmpty()) {
+            throw new IllegalArgumentException("Relative file path cannot be null or empty");
+        }
+        // Ensure relative path starts with /
+        String normalizedRelative = relativeFilePath.startsWith("/") 
+            ? relativeFilePath 
+            : "/" + relativeFilePath;
+        return Paths.get(basePath, normalizedRelative);
     }
 
     public boolean sessionFileExists(Long sessionId) {
@@ -94,9 +121,33 @@ public class FileServiceImpl implements FileService {
         }
     }
 
+    /**
+     * Delete a session file using its relative path from database
+     * @param relativeFilePath Relative path like /uploads/123.csv
+     */
+    public void deleteSessionFileByRelativePath(String relativeFilePath) {
+        Path fullPath = getFullPath(relativeFilePath);
+        try {
+            Files.deleteIfExists(fullPath);
+            log.info("Deleted session file: {}", fullPath);
+        } catch (IOException e) {
+            log.error("Failed to delete session file: {}", fullPath, e);
+        }
+    }
+
     public String createErrorReportPath(Long sessionId) {
-        Path baseDir = Paths.get(basePath);
+        // Return only relative path for database storage
         String fileName = sessionId + "_errors_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".csv";
-        return baseDir.resolve(fileName).toString();
+        return relativePath + "/" + fileName;
+    }
+
+    /**
+     * Get full path for error report file
+     * @param relativeErrorReportPath Relative path from database
+     * @return Full path for file operations
+     */
+    @Override
+    public Path getErrorReportFullPath(String relativeErrorReportPath) {
+        return getFullPath(relativeErrorReportPath);
     }
 }

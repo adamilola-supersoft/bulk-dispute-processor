@@ -16,8 +16,11 @@ import java.util.List;
 @Service
 public class ProofServiceImpl implements ProofService {
 
-    @Value("${bulk.proofs.base-path:C:/Users/USER/Downloads/sparkpay.bulk_dispute_processor/sparkpay.bulk_dispute_processor/proofs}")
+    @Value("${bulk.files.base-path:C:/Users/USER/Downloads/sparkpay.bulk_dispute_processor/sparkpay.bulk_dispute_processor}")
     private String basePath;
+
+    @Value("${bulk.proofs.relative-path:/proofs}")
+    private String relativePath;
 
     @Value("${bulk.proofs.max-size-mb:10}")
     private int maxSizeMb;
@@ -51,19 +54,20 @@ public class ProofServiceImpl implements ProofService {
             throw new IllegalArgumentException("Invalid file type. Allowed extensions: " + allowedExtensions);
         }
 
-        // Create base directory
-        Path baseDir = Paths.get(basePath);
-        Files.createDirectories(baseDir);
+        // Construct full path for saving: base-path + relative-path
+        Path fullBaseDir = Paths.get(basePath, relativePath);
+        Files.createDirectories(fullBaseDir);
 
         // Check if proof already exists and handle based on configuration
-        String existingFilePath = getProofFilePath(uniqueCode);
-        if (existingFilePath != null) {
+        String existingRelativePath = getProofFilePath(uniqueCode);
+        if (existingRelativePath != null) {
             if (replaceExisting) {
                 try {
-                    Files.deleteIfExists(Paths.get(existingFilePath));
-                    log.info("Deleted existing proof file: {}", existingFilePath);
+                    Path existingFullPath = getFullPath(existingRelativePath);
+                    Files.deleteIfExists(existingFullPath);
+                    log.info("Deleted existing proof file: {}", existingFullPath);
                 } catch (IOException e) {
-                    log.warn("Failed to delete existing proof file: {}", existingFilePath, e);
+                    log.warn("Failed to delete existing proof file: {}", existingRelativePath, e);
                 }
             } else {
                 throw new IllegalArgumentException("Proof already exists for unique code: " + uniqueCode + ". Set bulk.proofs.replace-existing=true to allow replacement.");
@@ -73,15 +77,17 @@ public class ProofServiceImpl implements ProofService {
         // Generate filename using unique code and timestamp
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
         String filename = uniqueCode + "_" + timestamp + "." + fileExtension;
-        Path filePath = baseDir.resolve(filename);
+        Path fullFilePath = fullBaseDir.resolve(filename);
 
         // Save file
-        Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
+        Files.copy(file.getInputStream(), fullFilePath, StandardCopyOption.REPLACE_EXISTING);
 
-        log.info("Proof uploaded successfully: uniqueCode={}, filename={}, size={} bytes", 
-                uniqueCode, filename, file.getSize());
+        // Return only relative path for database storage
+        String relativeFilePath = relativePath + "/" + filename;
+        log.info("Proof uploaded successfully: uniqueCode={}, filename={}, size={} bytes (stored as: {})", 
+                uniqueCode, filename, file.getSize(), relativeFilePath);
 
-        return filePath.toString();
+        return relativeFilePath;
     }
 
     @Override
@@ -91,19 +97,20 @@ public class ProofServiceImpl implements ProofService {
             throw new IllegalArgumentException("Proof file is empty");
         }
 
-        // Create base directory
-        Path baseDir = Paths.get(basePath);
-        Files.createDirectories(baseDir);
+        // Construct full path for saving: base-path + relative-path
+        Path fullBaseDir = Paths.get(basePath, relativePath);
+        Files.createDirectories(fullBaseDir);
 
         // Check if proof already exists and handle based on configuration
-        String existingFilePath = getProofFilePath(uniqueCode);
-        if (existingFilePath != null) {
+        String existingRelativePath = getProofFilePath(uniqueCode);
+        if (existingRelativePath != null) {
             if (replaceExisting) {
                 try {
-                    Files.deleteIfExists(Paths.get(existingFilePath));
-                    log.info("Deleted existing proof file: {}", existingFilePath);
+                    Path existingFullPath = getFullPath(existingRelativePath);
+                    Files.deleteIfExists(existingFullPath);
+                    log.info("Deleted existing proof file: {}", existingFullPath);
                 } catch (IOException e) {
-                    log.warn("Failed to delete existing proof file: {}", existingFilePath, e);
+                    log.warn("Failed to delete existing proof file: {}", existingRelativePath, e);
                 }
             } else {
                 throw new IllegalArgumentException("Proof already exists for unique code: " + uniqueCode + ". Set bulk.proofs.replace-existing=true to allow replacement.");
@@ -115,15 +122,17 @@ public class ProofServiceImpl implements ProofService {
         String fileExtension = getFileExtension(originalFilename);
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
         String filename = uniqueCode + "_" + timestamp + "." + fileExtension;
-        Path filePath = baseDir.resolve(filename);
+        Path fullFilePath = fullBaseDir.resolve(filename);
 
         // Save file
-        Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
+        Files.copy(file.getInputStream(), fullFilePath, StandardCopyOption.REPLACE_EXISTING);
 
-        log.info("Proof uploaded successfully: uniqueCode={}, filename={}, size={} bytes", 
-                uniqueCode, filename, file.getSize());
+        // Return only relative path for database storage
+        String relativeFilePath = relativePath + "/" + filename;
+        log.info("Proof uploaded successfully: uniqueCode={}, filename={}, size={} bytes (stored as: {})", 
+                uniqueCode, filename, file.getSize(), relativeFilePath);
 
-        return filePath.toString();
+        return relativeFilePath;
     }
 
     @Override
@@ -133,19 +142,20 @@ public class ProofServiceImpl implements ProofService {
             throw new IllegalArgumentException("Proof file is empty");
         }
 
-        // Create base directory
-        Path baseDir = Paths.get(basePath);
-        Files.createDirectories(baseDir);
+        // Construct full path for saving: base-path + relative-path
+        Path fullBaseDir = Paths.get(basePath, relativePath);
+        Files.createDirectories(fullBaseDir);
 
         // Check if proof already exists and handle based on parameter
-        String existingFilePath = getProofFilePath(uniqueCode);
-        if (existingFilePath != null) {
+        String existingRelativePath = getProofFilePath(uniqueCode);
+        if (existingRelativePath != null) {
             if (replaceExisting) {
                 try {
-                    Files.deleteIfExists(Paths.get(existingFilePath));
-                    log.info("Deleted existing proof file: {}", existingFilePath);
+                    Path existingFullPath = getFullPath(existingRelativePath);
+                    Files.deleteIfExists(existingFullPath);
+                    log.info("Deleted existing proof file: {}", existingFullPath);
                 } catch (IOException e) {
-                    log.warn("Failed to delete existing proof file: {}", existingFilePath, e);
+                    log.warn("Failed to delete existing proof file: {}", existingRelativePath, e);
                 }
             } else {
                 throw new IllegalArgumentException("Proof already exists for unique code: " + uniqueCode + ". Set replaceExisting=true to allow replacement.");
@@ -157,34 +167,58 @@ public class ProofServiceImpl implements ProofService {
         String fileExtension = getFileExtension(originalFilename);
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
         String filename = uniqueCode + "_" + timestamp + "." + fileExtension;
-        Path filePath = baseDir.resolve(filename);
+        Path fullFilePath = fullBaseDir.resolve(filename);
 
         // Save file
-        Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
+        Files.copy(file.getInputStream(), fullFilePath, StandardCopyOption.REPLACE_EXISTING);
 
-        log.info("Proof uploaded successfully: uniqueCode={}, filename={}, size={} bytes", 
-                uniqueCode, filename, file.getSize());
+        // Return only relative path for database storage
+        String relativeFilePath = relativePath + "/" + filename;
+        log.info("Proof uploaded successfully: uniqueCode={}, filename={}, size={} bytes (stored as: {})", 
+                uniqueCode, filename, file.getSize(), relativeFilePath);
 
-        return filePath.toString();
+        return relativeFilePath;
     }
 
     @Override
     public String getProofFilePath(String uniqueCode) {
-        Path baseDir = Paths.get(basePath);
-        if (!Files.exists(baseDir)) {
+        // Construct full path for searching: base-path + relative-path
+        Path fullBaseDir = Paths.get(basePath, relativePath);
+        if (!Files.exists(fullBaseDir)) {
             return null;
         }
 
         try {
-            return Files.list(baseDir)
+            return Files.list(fullBaseDir)
                     .filter(path -> path.getFileName().toString().startsWith(uniqueCode + "_"))
                     .findFirst()
-                    .map(Path::toString)
+                    .map(path -> {
+                        // Convert full path to relative path
+                        String fullPath = path.toString();
+                        String relativePathStr = relativePath + "/" + path.getFileName().toString();
+                        return relativePathStr;
+                    })
                     .orElse(null);
         } catch (IOException e) {
             log.error("Error finding proof file for uniqueCode: {}", uniqueCode, e);
             return null;
         }
+    }
+
+    /**
+     * Convert a relative path (from database) to full path for file operations
+     * @param relativeFilePath Relative path like /proofs/123_20251022_135958.png
+     * @return Full path for file operations
+     */
+    private Path getFullPath(String relativeFilePath) {
+        if (relativeFilePath == null || relativeFilePath.trim().isEmpty()) {
+            throw new IllegalArgumentException("Relative file path cannot be null or empty");
+        }
+        // Ensure relative path starts with /
+        String normalizedRelative = relativeFilePath.startsWith("/") 
+            ? relativeFilePath 
+            : "/" + relativeFilePath;
+        return Paths.get(basePath, normalizedRelative);
     }
 
     @Override
@@ -194,14 +228,15 @@ public class ProofServiceImpl implements ProofService {
 
     @Override
     public boolean deleteProof(String uniqueCode) {
-        String filePath = getProofFilePath(uniqueCode);
-        if (filePath == null) {
+        String relativeFilePath = getProofFilePath(uniqueCode);
+        if (relativeFilePath == null) {
             return false;
         }
 
         try {
-            Files.deleteIfExists(Paths.get(filePath));
-            log.info("Proof deleted successfully: uniqueCode={}", uniqueCode);
+            Path fullPath = getFullPath(relativeFilePath);
+            Files.deleteIfExists(fullPath);
+            log.info("Proof deleted successfully: uniqueCode={}, path={}", uniqueCode, fullPath);
             return true;
         } catch (IOException e) {
             log.error("Error deleting proof file for uniqueCode: {}", uniqueCode, e);
@@ -211,12 +246,22 @@ public class ProofServiceImpl implements ProofService {
 
     @Override
     public byte[] downloadProof(String uniqueCode) throws IOException {
-        String filePath = getProofFilePath(uniqueCode);
-        if (filePath == null) {
+        String relativeFilePath = getProofFilePath(uniqueCode);
+        if (relativeFilePath == null) {
             throw new IOException("Proof file not found for uniqueCode: " + uniqueCode);
         }
 
-        return Files.readAllBytes(Paths.get(filePath));
+        Path fullPath = getFullPath(relativeFilePath);
+        return Files.readAllBytes(fullPath);
+    }
+
+    /**
+     * Get full path for a proof file using its relative path from database
+     * @param relativeFilePath Relative path like /proofs/123_20251022_135958.png
+     * @return Full path for file operations
+     */
+    public Path getProofFullPath(String relativeFilePath) {
+        return getFullPath(relativeFilePath);
     }
 
     private String getFileExtension(String filename) {

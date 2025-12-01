@@ -194,7 +194,8 @@ public class BulkDisputeSessionServiceImpl implements BulkDisputeSessionService 
         }
         
         BulkDisputeSession session = sessionOpt.get();
-        return Files.readAllBytes(Paths.get(session.getFilePath()));
+        // Convert relative path from database to full path for file operations
+        return Files.readAllBytes(fileService.getFullPath(session.getFilePath()));
     }
 
     @Override
@@ -221,12 +222,13 @@ public class BulkDisputeSessionServiceImpl implements BulkDisputeSessionService 
         }
     }
 
-    private List<Map<String, String>> getPreviewData(String filePath, int maxRows) throws IOException {
+    private List<Map<String, String>> getPreviewData(String relativeFilePath, int maxRows) throws IOException {
         List<Map<String, String>> preview = new ArrayList<>();
         List<String> headers = new ArrayList<>();
         List<String> uniqueKeys = new ArrayList<>();
         
-        try (var reader = Files.newBufferedReader(Paths.get(filePath))) {
+        // Convert relative path from database to full path for file operations
+        try (var reader = Files.newBufferedReader(fileService.getFullPath(relativeFilePath))) {
             String headerLine = reader.readLine();
             if (headerLine != null) {
                 headers = parseCsvLine(headerLine);

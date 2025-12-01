@@ -9,7 +9,9 @@ public interface FileService {
     String saveSessionFile(Long sessionId, MultipartFile file) throws IOException;
     String overwriteSessionFile(Long sessionId, MultipartFile file) throws IOException;
     Path getSessionFilePath(Long sessionId);
+    Path getFullPath(String relativeFilePath);
     boolean sessionFileExists(Long sessionId);
     void deleteSessionFile(Long sessionId);
     String createErrorReportPath(Long sessionId);
+    Path getErrorReportFullPath(String relativeErrorReportPath);
 }

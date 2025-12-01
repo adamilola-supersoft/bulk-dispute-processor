@@ -11,6 +11,7 @@ import com.supersoft.sparkpay.bulk_dispute_processor.service.FailureClassifier;
 import com.supersoft.sparkpay.bulk_dispute_processor.service.AtomicJobUpdater;
 import com.supersoft.sparkpay.bulk_dispute_processor.service.JobRetryService;
 import com.supersoft.sparkpay.bulk_dispute_processor.service.JobResumeService;
+import com.supersoft.sparkpay.bulk_dispute_processor.service.FileService;
 import com.supersoft.sparkpay.bulk_dispute_processor.util.CsvParser;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
@@ -53,6 +54,9 @@ public class BulkJobWorker {
     
     @Autowired
     private JobResumeService jobResumeService;
+
+    @Autowired
+    private FileService fileService;
 
     @RabbitListener(queues = "bulk.jobs")
     public void processJob(JobMessagePublisher.JobMessage jobMessage) {
@@ -133,10 +137,11 @@ public class BulkJobWorker {
         }
     }
 
-    private void processCsvFile(BulkDisputeJob job, String filePath, JobMessagePublisher.JobMessage jobMessage) throws IOException {
-        Path path = Paths.get(filePath);
+    private void processCsvFile(BulkDisputeJob job, String relativeFilePath, JobMessagePublisher.JobMessage jobMessage) throws IOException {
+        // Convert relative path from database to full path for file operations
+        Path path = fileService.getFullPath(relativeFilePath);
         if (!Files.exists(path)) {
-            throw new IOException("File not found: " + filePath);
+            throw new IOException("File not found: " + path + " (relative: " + relativeFilePath + ")");
         }
 
         List<String> failedRows = new ArrayList<>();
@@ -150,7 +155,7 @@ public class BulkJobWorker {
             log.info("Resuming job from row: {}", startRow + 1);
         }
 
-        try (BufferedReader reader = new BufferedReader(new FileReader(filePath))) {
+        try (BufferedReader reader = new BufferedReader(new FileReader(path.toFile()))) {
             String headerLine = reader.readLine();
             if (headerLine == null) {
                 throw new IOException("File is empty");
@@ -232,13 +237,14 @@ public class BulkJobWorker {
     }
 
     private String createErrorReport(Long sessionId, List<String> failedRows) throws IOException {
-        String errorReportPath = "uploads/" + sessionId + "_errors_" + 
-                LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".csv";
+        // Get relative path for database storage
+        String relativeErrorReportPath = fileService.createErrorReportPath(sessionId);
         
-        Path path = Paths.get(errorReportPath);
-        Files.createDirectories(path.getParent());
+        // Get full path for file operations
+        Path fullPath = fileService.getErrorReportFullPath(relativeErrorReportPath);
+        Files.createDirectories(fullPath.getParent());
         
-        try (var writer = Files.newBufferedWriter(path)) {
+        try (var writer = Files.newBufferedWriter(fullPath)) {
             writer.write("dispute_id,action,reason,notes,error_message");
             writer.newLine();
             for (String row : failedRows) {
@@ -247,7 +253,8 @@ public class BulkJobWorker {
             }
         }
         
-        return path.toString();
+        // Return relative path for database storage
+        return relativeErrorReportPath;
     }
 
 
